@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Weather App</title>
+
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: Arial, sans-serif;
+}
+
+body {
+  height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #222;
+}
+
+.app {
+  width: 700px;
+  max-width: 500px;
+  min-height: 600px;
+  
+  border-radius: 20px;
+  overflow: hidden;
+
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.sunny { background: linear-gradient(#fceabb, #f8b500); }
+.cloudy { background: linear-gradient(#bdc3c7, #2c3e50); }
+.rainy { background: linear-gradient(#4b79a1, #283e51); }
+.night { background: linear-gradient(#0f2027, #203a43, #2c5364); }
+
+.header {
+  text-align: center;
+  padding: 15px;
+}
+
+.search {
+  padding: 0 15px;
+}
+
+.search input {
+  width: 100%;
+  padding: 10px;
+  border-radius: 20px;
+  border: none;
+  margin-bottom: 70px;
+}
+
+.search button {
+  width: 100%;
+  padding: 10px;
+  border-radius: 20px;
+  border: none;
+  background: white;
+  color: #0072ff;
+  font-weight: bold;
+}
+
+.search button:last-child {
+  margin-top: 10px;
+}
+
+.weather {
+  text-align: center;
+  padding: 20px;
+}
+
+.weather h1 {
+  font-size: 48px;
+}
+
+.forecast {
+  display: flex;
+  overflow-x: auto;
+  gap: 10px;
+  padding: 10px;
+}
+
+.day {
+  min-width: 70px;
+  background: rgba(255,255,255,0.2);
+  border-radius: 15px;
+  padding: 10px;
+  text-align: center;
+  font-size: 12px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="app cloudy">
+
+  <div class="header">
+    <h2>🌦 Weather App</h2>
+  </div>
+
+  <div class="search">
+    <input type="text" id="cityInput" placeholder="Enter city">
+    <button onclick="getWeather()">Search</button>
+    <button onclick="getLocationWeather()">📍 My Location</button>
+  </div>
+
+  <div class="weather" id="result">
+    <p>Loading weather...</p>
+  </div>
+
+  <div class="forecast" id="forecast"></div>
+
+</div>
+
+<script>
+const apiKey = "e1af480ccf76ba49ced0e5d20d6fed2c";
+
+function setBackground(weather, icon) {
+  const app = document.querySelector(".app");
+  app.className = "app";
+
+  if (icon.includes("n")) {
+    app.classList.add("night");
+  } else if (weather.includes("clear")) {
+    app.classList.add("sunny");
+  } else if (weather.includes("cloud")) {
+    app.classList.add("cloudy");
+  } else if (weather.includes("rain") || weather.includes("drizzle")) {
+    app.classList.add("rainy");
+  } else {
+    app.classList.add("cloudy");
+  }
+}
+
+async function getWeather() {
+  const city = document.getElementById("cityInput").value;
+  const result = document.getElementById("result");
+
+  if (!city) return;
+
+  result.innerHTML = "Loading...";
+
+  try {
+    const res = await fetch(
+      `https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${apiKey}&units=metric`
+    );
+
+    const data = await res.json();
+
+    if (data.cod !== 200) {
+      result.innerHTML = "City not found ❌";
+      return;
+    }
+
+    displayWeather(data);
+    getForecast(city);
+
+  } catch (err) {
+    result.innerHTML = "Error ⚠️";
+  }
+}
+
+function getLocationWeather() {
+  const result = document.getElementById("result");
+
+  navigator.geolocation.getCurrentPosition(async pos => {
+    const lat = pos.coords.latitude;
+    const lon = pos.coords.longitude;
+
+    const res = await fetch(
+      `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${apiKey}&units=metric`
+    );
+
+    const data = await res.json();
+
+    displayWeather(data);
+    getForecastByCoords(lat, lon);
+  });
+}
+
+function displayWeather(data) {
+  const result = document.getElementById("result");
+
+  result.innerHTML = `
+    <h1>${data.main.temp}°C</h1>
+    <p>${data.name}</p>
+    <p>${data.weather[0].description}</p>
+  `;
+
+  const weatherMain = data.weather[0].main.toLowerCase();
+  const icon = data.weather[0].icon;
+  setBackground(weatherMain, icon);
+}
+
+async function getForecast(city) {
+  const forecast = document.getElementById("forecast");
+
+  const res = await fetch(
+    `https://api.openweathermap.org/data/2.5/forecast?q=${city}&appid=${apiKey}&units=metric`
+  );
+
+  const data = await res.json();
+
+  forecast.innerHTML = "";
+
+  const daily = data.list.filter(item =>
+    item.dt_txt.includes("12:00:00")
+  );
+
+  daily.slice(0,5).forEach(day => {
+    const date = new Date(day.dt_txt);
+    const name = date.toLocaleDateString("en-US",{weekday:"short"});
+    const icon = day.weather[0].icon;
+
+    forecast.innerHTML += `
+      <div class="day">
+        <p>${name}</p>
+        <img src="https://openweathermap.org/img/wn/${icon}.png">
+        <p>${day.main.temp}°C</p>
+      </div>
+    `;
+  });
+}
+
+async function getForecastByCoords(lat, lon) {
+  const forecast = document.getElementById("forecast");
+
+  const res = await fetch(
+    `https://api.openweathermap.org/data/2.5/forecast?lat=${lat}&lon=${lon}&appid=${apiKey}&units=metric`
+  );
+
+  const data = await res.json();
+
+  forecast.innerHTML = "";
+
+  const daily = data.list.filter(item =>
+    item.dt_txt.includes("12:00:00")
+  );
+
+  daily.slice(0,5).forEach(day => {
+    const date = new Date(day.dt_txt);
+    const name = date.toLocaleDateString("en-US",{weekday:"short"});
+    const icon = day.weather[0].icon;
+
+    forecast.innerHTML += `
+      <div class="day">
+        <p>${name}</p>
+        <img src="https://openweathermap.org/img/wn/${icon}.png">
+        <p>${day.main.temp}°C</p>
+      </div>
+    `;
+  });
+}
+
+getLocationWeather();
+</script>
+
+</body>
+</html>
